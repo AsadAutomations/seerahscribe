@@ -1,0 +1,23 @@
+{
+  "PolicySourceArn": "arn:aws:iam::123456789012:role/seerah-scribe-dev-ci-deployer",
+  "ActionNames": [
+    "s3:PutObject",
+    "kms:Encrypt"
+  ],
+  "ResourceArns": [
+    "arn:aws:s3:::seerah-scribe-dev-ingest/*",
+    "arn:aws:kms:eu-west-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+  ],
+  "ContextEntries": [
+    {
+      "ContextKeyName": "aws:ResourceTag/Project",
+      "ContextKeyValues": ["seerah-scribe"],
+      "ContextKeyType": "string"
+    },
+    {
+      "ContextKeyName": "aws:ResourceTag/Env",
+      "ContextKeyValues": ["dev"],
+      "ContextKeyType": "string"
+    }
+  ]
+}

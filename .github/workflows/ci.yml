@@ -1,0 +1,70 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # required for OIDC in org-smoke
+
+env:
+  AWS_REGION: eu-west-1   # change if needed
+
+jobs:
+  # --- Terraform formatting + validate (your existing job) ---
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.6.6
+      - name: Terraform fmt
+        run: terraform fmt -recursive -check
+      - name: Terraform validate (envs/dev)
+        run: terraform -chdir=infra/envs/dev validate
+
+  # --- TFLint (your existing job) ---
+  tflint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: terraform-linters/setup-tflint@v4
+      - name: Run tflint
+        run: tflint -f compact
+
+  # --- Policy simulator (your existing job calling your script) ---
+  policy-sim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install AWS CLI
+        uses: unfor19/install-aws-cli-action@v1
+        with:
+          version: "2"
+      - name: Simulate policy (example)
+        run: bash ci/policy-sim/run.sh
+
+  # --- NEW: OIDC smoke test (assume org CI role and run TF plan) ---
+  org-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.6.6
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.CI_ROLE_ARN }}   # add this secret in repo settings
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init/plan (org deployer role stack)
+        working-directory: infra/org/deployer-role
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -lock-timeout=60s
